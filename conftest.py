@@ -418,6 +418,15 @@ def pytest_collection_finish(session: Session) -> None:
     if config.getoption("--collect-only") or config.getoption("--setup-plan"):
         LOGGER.info("Skipping global config update for collect-only or setup-plan")
         return
+    if config.getoption("--cluster-sanity-skip-check") or config.getoption("--cluster-sanity-skip-rhoai-check"):
+        # The global config update reads the DSC and DSCI resources to detect the
+        # distribution and applications namespace; on a cluster without ODH/RHOAI
+        # installed those lookups raise. The sanity skip flags declare that RHOAI
+        # resources are not required for this run, so the update must be skipped too.
+        LOGGER.warning(
+            "Skipping global config update, got --cluster-sanity-skip-check or --cluster-sanity-skip-rhoai-check"
+        )
+        return
     if session.items:
         for item in session.items:
             item_markers = {mark.name for mark in item.iter_markers()}

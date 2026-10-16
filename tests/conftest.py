@@ -916,6 +916,13 @@ def cluster_sanity_scope_session(
         LOGGER.info("Skipping cluster sanity check because selected tests include cluster/operator/component health")
         return
 
+    # Check the skip flag BEFORE instantiating the DSC/DSCI fixtures: on a cluster
+    # without ODH installed their lookup raises (the CRD is absent), which would
+    # defeat the flag entirely.
+    if request.session.config.getoption("--cluster-sanity-skip-check"):
+        LOGGER.warning("Skipping cluster sanity check, got --cluster-sanity-skip-check")
+        return
+
     dsci_resource: DSCInitialization = request.getfixturevalue(argname="dsci_resource")
     dsc_resource: DataScienceCluster = request.getfixturevalue(argname="dsc_resource")
     verify_cluster_sanity(
@@ -1011,6 +1018,16 @@ def autouse_fixtures(
                 break
         else:
             return
+    if request.session.config.getoption("--cluster-sanity-skip-check") or request.session.config.getoption(
+        "--cluster-sanity-skip-rhoai-check"
+    ):
+        # The dsc_resource lookup raises on clusters without ODH/RHOAI installed (the
+        # CRD is absent); the sanity skip flags declare RHOAI resources are not
+        # required for this run.
+        LOGGER.warning(
+            "Skipping dsc_resource setup, got --cluster-sanity-skip-check or --cluster-sanity-skip-rhoai-check"
+        )
+        return
     request.getfixturevalue(argname="dsc_resource")
 
 
