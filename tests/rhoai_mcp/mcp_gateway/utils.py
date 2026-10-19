@@ -243,9 +243,17 @@ def get_istio_lb_hostname(admin_client: DynamicClient) -> str:
     the first one seen: between test classes the previous class's service
     can still be deleting (its NLB hostname already removed from DNS), so
     a latched wait would poll a dead hostname until timeout.
+
+    Terminating services (``deletionTimestamp`` set) are excluded from the
+    candidate set entirely: the per-class Gateway is always named
+    ``mcp-gateway``, so while the previous class's service drains its AWS
+    finalizer (NLB teardown, minutes) a dying same-named service can shadow
+    the fresh one or hold the name outright. The 600 s budget absorbs that
+    deletion tail plus the fresh NLB's DNS and listener warm-up (observed
+    as a class-setup timeout on 2026-10-19).
     """
     for sample in TimeoutSampler(
-        wait_timeout=300,
+        wait_timeout=600,
         sleep=10,
         func=lambda: next(
             (
@@ -255,6 +263,7 @@ def get_istio_lb_hostname(admin_client: DynamicClient) -> str:
                     namespace=GATEWAY_SYSTEM_NAMESPACE,
                 )
                 if svc.instance.spec.type == "LoadBalancer"
+                and not svc.instance.metadata.get("deletionTimestamp")
                 and svc.instance.status.get("loadBalancer", {}).get("ingress")
             ),
             "",
