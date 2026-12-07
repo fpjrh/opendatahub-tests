@@ -15,6 +15,7 @@ from tests.rhoai_mcp.mcp_gateway.constants import (
     MCP_ACCEPT_HEADER,
     MCP_PROTOCOL_VERSION,
     MCP_REQUEST_TIMEOUT,
+    PROTOCOL_2026,
 )
 
 _DATA_LINE_PREFIX = "data:"
@@ -49,12 +50,22 @@ def mcp_request(
     virtual_server: str | None = None,
     host: str | None = None,
     timeout: int = MCP_REQUEST_TIMEOUT,
+    protocol: str = MCP_PROTOCOL_VERSION,
 ) -> requests.Response:
     """Send a JSON-RPC request to the MCP Gateway.
 
     ``host`` overrides the HTTP Host header — used to reach the Istio
     LoadBalancer directly instead of relying on cluster DNS (portable path;
     see runbook Phase 4, DNS portability).
+
+    ``protocol`` selects the gateway's protocol route: "2025-11-25" (the
+    stateful/legacy route — session-based, broker meta-tools) or
+    "2026-07-28" (the stateless route — required to see tools from an
+    mcp 2.x backend, which advertises only 2026-era versions; the gateway
+    partitions tools by the upstream's advertised protocol family). The
+    2026 route adds the MCP-Protocol-Version / Mcp-Method / Mcp-Name
+    headers and the _meta protocolVersion field the stateless handler
+    requires.
     """
     headers = {
         "Content-Type": "application/json",
@@ -71,6 +82,16 @@ def mcp_request(
     body: dict[str, Any] = {"jsonrpc": "2.0", "method": method, "id": request_id}
     if params is not None:
         body["params"] = params
+    if protocol == PROTOCOL_2026:
+        headers["MCP-Protocol-Version"] = PROTOCOL_2026
+        headers["Mcp-Method"] = method
+        # tools/call and prompts/get additionally carry the target name
+        tool_name = (params or {}).get("name")
+        if tool_name:
+            headers["Mcp-Name"] = str(tool_name)
+        # the stateless handler requires the protocolVersion in _meta
+        body.setdefault("params", {})
+        body["params"].setdefault("_meta", {})["io.modelcontextprotocol/protocolVersion"] = PROTOCOL_2026
     return requests.post(url=url, headers=headers, json=body, timeout=timeout)
 
 
@@ -102,9 +123,10 @@ def mcp_initialize(
 def tools_list(
     url: str,
     token: str,
-    session_id: str,
+    session_id: str | None = None,
     virtual_server: str | None = None,
     host: str | None = None,
+    protocol: str = MCP_PROTOCOL_VERSION,
 ) -> list[dict[str, Any]]:
     """Return the tool list visible to the session (optionally VS-scoped)."""
     response = mcp_request(
@@ -114,6 +136,7 @@ def tools_list(
         session_id=session_id,
         virtual_server=virtual_server,
         host=host,
+        protocol=protocol,
     )
     _raise_for_status(response=response)
     return parse_mcp_response(response=response)["result"]["tools"]
@@ -122,10 +145,11 @@ def tools_list(
 def tools_call(
     url: str,
     token: str,
-    session_id: str,
     name: str,
+    session_id: str | None = None,
     arguments: dict[str, Any] | None = None,
     host: str | None = None,
+    protocol: str = MCP_PROTOCOL_VERSION,
 ) -> dict[str, Any]:
     """Call a tool through the gateway; return the full JSON-RPC payload.
 
@@ -141,6 +165,7 @@ def tools_call(
         token=token,
         session_id=session_id,
         host=host,
+        protocol=protocol,
     )
     _raise_for_status(response=response)
     return parse_mcp_response(response=response)
@@ -149,8 +174,9 @@ def tools_call(
 def resources_list(
     url: str,
     token: str,
-    session_id: str,
+    session_id: str | None = None,
     host: str | None = None,
+    protocol: str = MCP_PROTOCOL_VERSION,
 ) -> list[dict[str, Any]]:
     """Return the resources federated from backend MCP servers."""
     response = mcp_request(
@@ -159,6 +185,7 @@ def resources_list(
         token=token,
         session_id=session_id,
         host=host,
+        protocol=protocol,
     )
     _raise_for_status(response=response)
     return parse_mcp_response(response=response)["result"]["resources"]
@@ -167,9 +194,10 @@ def resources_list(
 def resources_read(
     url: str,
     token: str,
-    session_id: str,
     uri: str,
+    session_id: str | None = None,
     host: str | None = None,
+    protocol: str = MCP_PROTOCOL_VERSION,
 ) -> dict[str, Any]:
     """Read a federated resource through the gateway; return the full JSON-RPC payload."""
     response = mcp_request(
@@ -179,6 +207,7 @@ def resources_read(
         token=token,
         session_id=session_id,
         host=host,
+        protocol=protocol,
     )
     _raise_for_status(response=response)
     return parse_mcp_response(response=response)

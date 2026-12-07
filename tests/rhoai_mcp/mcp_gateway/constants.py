@@ -112,4 +112,5 @@ RESOURCE_WAIT_TIMEOUT: int = 300
 
 # MCP protocol
 MCP_PROTOCOL_VERSION: str = "2025-11-25"
+PROTOCOL_2026: str = "2026-07-28"
 MCP_ACCEPT_HEADER: str = "application/json, text/event-stream"

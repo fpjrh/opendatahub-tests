@@ -11,7 +11,7 @@ mcpvirtualservers read RBAC (runbook Session 6).
 import pytest
 
 from tests.rhoai_mcp.mcp_gateway import constants as mcp_gateway_constants
-from tests.rhoai_mcp.mcp_gateway.utils import tools_list
+from tests.rhoai_mcp.mcp_gateway.utils import PROTOCOL_2026, tools_list
 
 
 @pytest.mark.tier1
@@ -37,7 +37,6 @@ class TestVirtualServerScoping:
         self,
         mcp_gateway_endpoint: tuple[str, str],
         mcp_test_token: str,
-        mcp_session: str,
         virtual_server_name: str,
         expected_tools: tuple[str, ...],
     ) -> None:
@@ -50,9 +49,9 @@ class TestVirtualServerScoping:
         tools = tools_list(
             url=url,
             token=mcp_test_token,
-            session_id=mcp_session,
             virtual_server=virtual_server,
             host=host,
+            protocol=PROTOCOL_2026,
         )
         tool_names = {tool["name"] for tool in tools}
         assert tool_names == set(expected_tools), (

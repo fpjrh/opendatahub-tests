@@ -2,13 +2,15 @@
 
 Verifies end-to-end tools/call routing through the gateway's ext_proc
 architecture: the broker dispatches tool calls to the rhoai-mcp service by
-:authority, bypassing the broker's /mcp path (runbook Session 4).
+:authority, bypassing the broker's /mcp path (runbook Session 4). The 2026
+(stateless) protocol route is used — an mcp 2.x backend's tools are served
+only there (RHAI-14636).
 """
 
 import pytest
 
 from tests.rhoai_mcp.mcp_gateway import constants as mcp_gateway_constants
-from tests.rhoai_mcp.mcp_gateway.utils import tools_call
+from tests.rhoai_mcp.mcp_gateway.utils import PROTOCOL_2026, tools_call
 
 
 @pytest.mark.tier1
@@ -26,7 +28,6 @@ class TestToolExecution:
         self,
         mcp_gateway_endpoint: tuple[str, str],
         mcp_test_token: str,
-        mcp_session: str,
         tool_name: str,
         arguments: dict,
     ) -> None:
@@ -38,10 +39,10 @@ class TestToolExecution:
         payload = tools_call(
             url=url,
             token=mcp_test_token,
-            session_id=mcp_session,
             name=tool_name,
             arguments=arguments,
             host=host,
+            protocol=PROTOCOL_2026,
         )
         assert "error" not in payload, f"Tool {tool_name} returned JSON-RPC error: {payload['error']}"
         result = payload["result"]
@@ -56,7 +57,6 @@ class TestToolExecution:
         self,
         mcp_gateway_endpoint: tuple[str, str],
         mcp_test_token: str,
-        mcp_session: str,
         tool_name: str,
     ) -> None:
         """Given a tool whose plugin dependencies are absent from the gateway cluster
@@ -67,9 +67,9 @@ class TestToolExecution:
         payload = tools_call(
             url=url,
             token=mcp_test_token,
-            session_id=mcp_session,
             name=tool_name,
             host=host,
+            protocol=PROTOCOL_2026,
         )
         # A graceful failure is a JSON-RPC result with isError=true (or a
         # JSON-RPC error object) — what must NOT happen is an HTTP error or

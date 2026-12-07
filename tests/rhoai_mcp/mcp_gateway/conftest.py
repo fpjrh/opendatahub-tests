@@ -44,19 +44,20 @@ from utilities.resources.reference_grant import ReferenceGrant
 _logger = structlog.get_logger(name=__name__)
 
 
-class MCPServerV1Alpha1(MCPServer):
-    """MCPServer pinned to mcp.x-k8s.io/v1alpha1.
+class MCPServerV1Beta1(MCPServer):
+    """MCPServer pinned to mcp.x-k8s.io/v1beta1.
 
-    The MCPLO ODH fork serves both v1alpha1 and v1beta1 CRDs; the rhoai-mcp
-    overlay manifests are v1alpha1. Pinning prevents the wrapper from
-    resolving the group's preferred version, which may differ.
+    The odh-stable MCPLO applies MCPServer status as v1beta1 server-side
+    apply, which fails against a v1alpha1-created CR (rhoai-mcp #244).
+    Pinning prevents the wrapper from resolving the group's preferred
+    version (v1 — not spoken by the odh-stable operator image).
 
     api_version must be the full group/version: it is written verbatim into
     the request body's apiVersion field, where the API server requires the
-    group-qualified form (a bare "v1alpha1" is rejected with 400).
+    group-qualified form.
     """
 
-    api_version: str = "mcp.x-k8s.io/v1alpha1"
+    api_version: str = "mcp.x-k8s.io/v1beta1"
 
 
 class MCPGatewayExtension(NamespacedResource):
@@ -347,7 +348,7 @@ def rhoai_mcp_server(
         "timeoutSeconds": 5,
         "failureThreshold": 3,
     }
-    with MCPServerV1Alpha1(
+    with MCPServerV1Beta1(
         client=admin_client,
         teardown=teardown_resources,
         name=app_name,
@@ -368,7 +369,14 @@ def rhoai_mcp_server(
                 {
                     "name": "MODEL_CATALOG_CA_BUNDLE",
                     "value": f"{mcp_gateway_constants.RHOAI_MCP_SERVICE_CA_MOUNT_PATH}/service-ca.crt",
-                }
+                },
+                # F2 (RHAI-14636, verified 2026-12-07): the gateway broker
+                # imports backend catalogs with session-less requests, which
+                # stateful backends reject — stateless mode is REQUIRED for
+                # the server's tools to be visible through the gateway.
+                {"name": "RHOAI_MCP_STATELESS_HTTP", "value": "true"},
+                # Shared across replicas so workflow tokens verify cross-pod
+                {"name": "RHOAI_MCP_WORKFLOW_HMAC_SECRET", "value": "mcp-gateway-e2e-shared-secret"},
             ],
             "storage": [
                 {

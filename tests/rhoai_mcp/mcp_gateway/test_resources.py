@@ -7,7 +7,7 @@ known upstream limitation (runbook Open Item 1).
 
 import pytest
 
-from tests.rhoai_mcp.mcp_gateway.utils import resources_list, resources_read
+from tests.rhoai_mcp.mcp_gateway.utils import PROTOCOL_2026, resources_list, resources_read
 
 
 @pytest.mark.tier1
@@ -18,14 +18,13 @@ class TestResourceFederation:
         self,
         mcp_gateway_endpoint: tuple[str, str],
         mcp_test_token: str,
-        mcp_session: str,
     ) -> None:
         """Given rhoai-mcp exposes rhoai:// resources
         When resources/list is called through the gateway
         Then the federated resource list includes rhoai:// URIs
         """
         url, host = mcp_gateway_endpoint
-        resources = resources_list(url=url, token=mcp_test_token, session_id=mcp_session, host=host)
+        resources = resources_list(url=url, token=mcp_test_token, host=host, protocol=PROTOCOL_2026)
         assert resources, "resources/list returned no resources"
         rhoai_uris = [res["uri"] for res in resources if res["uri"].startswith("rhoai://")]
         assert rhoai_uris, f"No rhoai:// URIs in resources: {resources}"
@@ -41,7 +40,6 @@ class TestResourceFederation:
         self,
         mcp_gateway_endpoint: tuple[str, str],
         mcp_test_token: str,
-        mcp_session: str,
     ) -> None:
         """Given a federated rhoai:// resource
         When resources/read is called for its URI through the gateway
@@ -50,8 +48,8 @@ class TestResourceFederation:
         Currently fails upstream: the gateway does not route rhoai:// reads.
         """
         url, host = mcp_gateway_endpoint
-        resources = resources_list(url=url, token=mcp_test_token, session_id=mcp_session, host=host)
+        resources = resources_list(url=url, token=mcp_test_token, host=host, protocol=PROTOCOL_2026)
         uri = next(res["uri"] for res in resources if res["uri"].startswith("rhoai://"))
-        payload = resources_read(url=url, token=mcp_test_token, session_id=mcp_session, uri=uri, host=host)
+        payload = resources_read(url=url, token=mcp_test_token, uri=uri, host=host, protocol=PROTOCOL_2026)
         assert "error" not in payload, f"resources/read failed: {payload.get('error')}"
         assert payload["result"].get("contents"), f"resources/read returned no contents: {payload}"

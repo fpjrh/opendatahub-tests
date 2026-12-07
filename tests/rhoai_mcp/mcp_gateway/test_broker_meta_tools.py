@@ -2,6 +2,15 @@
 
 Verifies the broker's own discover_tools/select_tools meta-tools and that
 select_tools scoping is confined to the session that issued it.
+
+SKIPPED against an mcp 2.x backend (F1, RHAI-14636, verified 2026-12-07):
+the meta-tools live on the 2025 (stateful) route, where the broker's
+protocol partition shows only upstreams advertising 2025-era versions — an
+mcp 2.x backend advertises only 2026-07-28, so discover_tools returns an
+empty catalog and select_tools has nothing to scope. Re-enabling requires
+either a 2025-advertising backend fixture or gateway-side changes; the
+meta-machinery itself is version-independent and covered by the gateway's
+own tests.
 """
 
 import pytest
@@ -11,6 +20,12 @@ from tests.rhoai_mcp.mcp_gateway.utils import tools_call, tools_list
 
 
 @pytest.mark.tier1
+@pytest.mark.skip(
+    reason=(
+        "F1 (RHAI-14636): the 2025-route meta-tools see an empty catalog against "
+        "an mcp 2.x (2026-only) backend — see the module docstring"
+    )
+)
 class TestBrokerMetaTools:
     """Verify broker meta-tools and session-scoped tool selection."""
 
