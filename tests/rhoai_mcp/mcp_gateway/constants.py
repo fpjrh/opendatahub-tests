@@ -80,8 +80,13 @@ MCP_VIRTUAL_SERVER_MODEL_DISCOVERY_TOOLS: tuple[str, ...] = (
 DISCOVER_TOOLS_NAME: str = "discover_tools"
 SELECT_TOOLS_NAME: str = "select_tools"
 
-# Tool aggregation (the rhoai-mcp catalog is large; exact count varies by release)
-MCP_MIN_AGGREGATED_TOOLS: int = 50
+# Tool aggregation on the 2026 (stateless) protocol route: the visible set is
+# the virtual-server-scoped view — the union of the MCPVirtualServer-declared
+# tools plus the ungoverned planner tools the broker SA sees (~20 for this
+# suite's two-VS config). The v1-era 50 (the full catalog) no longer applies:
+# the broker's protocol partition serves an mcp 2.x backend's tools only on
+# the 2026 route, where VS scoping applies (RHAI-14636, verified 2026-12-07).
+MCP_MIN_AGGREGATED_TOOLS: int = 16
 
 # Session tool selection (select_tools is session-scoped)
 SESSION_SELECTED_TOOLS: tuple[str, ...] = (

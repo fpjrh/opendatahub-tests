@@ -10,7 +10,7 @@ only there (RHAI-14636).
 import pytest
 
 from tests.rhoai_mcp.mcp_gateway import constants as mcp_gateway_constants
-from tests.rhoai_mcp.mcp_gateway.utils import PROTOCOL_2026, tools_call
+from tests.rhoai_mcp.mcp_gateway.utils import PROTOCOL_2026, MCPGatewayError, tools_call
 
 
 @pytest.mark.tier1
@@ -64,16 +64,24 @@ class TestToolExecution:
         Then rhoai-mcp returns a well-formed tool-level error, not a transport failure
         """
         url, host = mcp_gateway_endpoint
-        payload = tools_call(
-            url=url,
-            token=mcp_test_token,
-            name=tool_name,
-            host=host,
-            protocol=PROTOCOL_2026,
-        )
-        # A graceful failure is a JSON-RPC result with isError=true (or a
-        # JSON-RPC error object) — what must NOT happen is an HTTP error or
-        # malformed payload, which tools_call would have raised on.
+        # A graceful failure is a JSON-RPC error, in either transport shape:
+        # the 2025 route wraps it in HTTP 200; the 2026 (stateless) route
+        # returns HTTP 400 with the JSON-RPC error in the body. Both are
+        # well-formed tool-level errors — what must NOT happen is a
+        # transport failure (connection reset, malformed payload).
+        try:
+            payload = tools_call(
+                url=url,
+                token=mcp_test_token,
+                name=tool_name,
+                host=host,
+                protocol=PROTOCOL_2026,
+            )
+        except MCPGatewayError as gateway_error:
+            assert "jsonrpc" in str(gateway_error), (
+                f"Tool {tool_name}: non-JSON-RPC transport failure: {gateway_error}"
+            )
+            return
         if "error" in payload:
             assert payload["error"], f"Tool {tool_name} returned an empty error object: {payload}"
         else:
