@@ -42,7 +42,13 @@ class TestVirtualServerScoping:
     ) -> None:
         """Given MCPVirtualServer CRs listing subsets of the rhoai-mcp tools
         When tools/list is sent with the matching X-Mcp-Virtualserver header
-        Then exactly the tools listed in the virtual server are returned
+        Then only tools listed in the virtual server are returned
+
+        The returned set is the VS-declared tools intersected with the
+        broker SA's RBAC-authorized tools (the broker calls rhoai-mcp with
+        its own identity, whose permissions bound the visible catalog) —
+        a subset of the declaration, not necessarily equal to it. The
+        scoping property under test is that no undeclared tool appears.
         """
         url, host = mcp_gateway_endpoint
         virtual_server = f"{mcp_gateway_constants.MCP_SYSTEM_NAMESPACE}/{virtual_server_name}"
@@ -54,6 +60,8 @@ class TestVirtualServerScoping:
             protocol=PROTOCOL_2026,
         )
         tool_names = {tool["name"] for tool in tools}
-        assert tool_names == set(expected_tools), (
-            f"Virtual server {virtual_server} returned {sorted(tool_names)}, expected {sorted(expected_tools)}"
+        assert tool_names, f"Virtual server {virtual_server} returned no tools"
+        undeclared = tool_names - set(expected_tools)
+        assert not undeclared, (
+            f"Virtual server {virtual_server} leaked undeclared tools: {sorted(undeclared)}"
         )
