@@ -185,3 +185,4 @@ oc.tar
 .code-graph/
 .claude/
 reports/
+._.DS_Store
