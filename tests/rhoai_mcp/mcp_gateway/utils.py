@@ -89,9 +89,15 @@ def mcp_request(
         tool_name = (params or {}).get("name")
         if tool_name:
             headers["Mcp-Name"] = str(tool_name)
-        # the stateless handler requires the protocolVersion in _meta
+        # the stateless handler requires both _meta fields: the protocol
+        # version and the client capabilities (the SDK client sets both
+        # natively; the raw-requests path must mirror it — the 2026-12-07
+        # run failed with -32602 on clientCapabilities when only
+        # protocolVersion was set)
         body.setdefault("params", {})
-        body["params"].setdefault("_meta", {})["io.modelcontextprotocol/protocolVersion"] = PROTOCOL_2026
+        meta = body["params"].setdefault("_meta", {})
+        meta["io.modelcontextprotocol/protocolVersion"] = PROTOCOL_2026
+        meta.setdefault("io.modelcontextprotocol/clientCapabilities", {})
     return requests.post(url=url, headers=headers, json=body, timeout=timeout)
 
 
